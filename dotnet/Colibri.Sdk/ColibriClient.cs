@@ -670,6 +670,33 @@ public sealed class ColibriClient : IDisposable
     public Task<SignalLevelRemoved> DeleteTriggeredSignalLevelsAsync(CancellationToken ct = default) =>
         SendAsync<SignalLevelRemoved>(HttpMethod.Delete, "/signal-levels/triggered", null, ct);
 
+    // ── the user's own L/K levels on a coin (the same the L / K keys place) ──
+    /// <summary>
+    ///     GET /markets/{exchange}/{symbol}/levels — the user's L markers and K alerts on the coin.
+    ///     The API-owned alerts of <see cref="SignalLevelsAsync" /> are a different set and are not listed.
+    /// </summary>
+    public async Task<IReadOnlyList<UserLevel>> UserLevelsAsync(string exchange, string symbol, CancellationToken ct = default) =>
+        (await GetAsync<UserLevelsResponse>($"/markets/{E(exchange)}/{E(symbol)}/levels", ct).ConfigureAwait(false)).Levels;
+
+    /// <summary>
+    ///     POST /markets/{exchange}/{symbol}/levels — place an L marker (<c>kind: "marker"</c>) or a K alert
+    ///     (<c>kind: "alert"</c>), exactly as the keys do. Idempotent: a level of that kind already within half
+    ///     a tick answers <c>Status: "exists"</c> (200) and adds nothing; a new one answers <c>"placed"</c> (201).
+    /// </summary>
+    public Task<UserLevelPlaced> PlaceUserLevelAsync(string exchange, string symbol, string kind, string price, CancellationToken ct = default) =>
+        SendAsync<UserLevelPlaced>(HttpMethod.Post, $"/markets/{E(exchange)}/{E(symbol)}/levels", new { kind, price }, ct);
+
+    /// <summary>
+    ///     DELETE /markets/{exchange}/{symbol}/levels?kind=&amp;price= — remove the levels of one kind at a price
+    ///     (matched within half the coin's tick). The API-owned alerts stay.
+    /// </summary>
+    public Task<SignalLevelRemoved> RemoveUserLevelsAsync(string exchange, string symbol, string kind, string price, CancellationToken ct = default) =>
+        SendAsync<SignalLevelRemoved>(HttpMethod.Delete, $"/markets/{E(exchange)}/{E(symbol)}/levels?kind={E(kind)}&price={E(price)}", null, ct);
+
+    /// <summary>DELETE /markets/{exchange}/{symbol}/levels?all=true — every one of the user's levels on the coin (the O key).</summary>
+    public Task<SignalLevelRemoved> RemoveAllUserLevelsAsync(string exchange, string symbol, CancellationToken ct = default) =>
+        SendAsync<SignalLevelRemoved>(HttpMethod.Delete, $"/markets/{E(exchange)}/{E(symbol)}/levels?all=true", null, ct);
+
     // ── streaming ────────────────────────────────────────────────────────────
     public ColibriSocket Stream() => new(Base, Token);
 
@@ -683,6 +710,7 @@ public sealed class ColibriClient : IDisposable
     private sealed record OrdersResponse(string ConnectionId, IReadOnlyList<Order> Orders);
     private sealed record BalanceResponse(string ConnectionId, IReadOnlyList<Balance> Balances);
     private sealed record SignalLevelsResponse(IReadOnlyList<SignalLevel> Levels);
+    private sealed record UserLevelsResponse(IReadOnlyList<UserLevel> Levels);
     private sealed record WorkspaceResponse(IReadOnlyList<WorkspaceWindow> Windows);
     private sealed record WindowsResponse(IReadOnlyList<WindowSummary> Windows);
     private sealed record ChartWindowsResponse(IReadOnlyList<ChartWindow> ChartWindows);

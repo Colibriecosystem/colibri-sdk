@@ -45,6 +45,8 @@ import type {
   Position,
   SignalDirection,
   SignalLevel,
+  UserLevel,
+  UserLevelPlaced,
   SweepResult,
   SymbolInfo,
 } from "./types.js";
@@ -538,6 +540,36 @@ export class ColibriClient {
   /** DELETE /signal-levels/triggered — sweep every fired level (all venues/symbols). */
   deleteTriggeredSignalLevels(): Promise<{ removed: number }> {
     return this.req("DELETE", "/signal-levels/triggered");
+  }
+
+  // ── the user's own L/K levels on a coin (the same the L / K keys place) ──
+  /**
+   * GET /markets/{exchange}/{symbol}/levels — the user's L markers and K alerts on the coin. The
+   * API-owned alerts of {@link signalLevels} are a different set and are not listed.
+   */
+  userLevels(exchange: string, symbol: string): Promise<UserLevel[]> {
+    return this.req<{ levels: UserLevel[] }>("GET", `/markets/${enc(exchange)}/${enc(symbol)}/levels`).then((r) => r.levels);
+  }
+  /**
+   * POST /markets/{exchange}/{symbol}/levels — place an L marker (`marker`) or a K alert (`alert`),
+   * exactly as the keys do. Idempotent: a level of that kind already within half a tick answers
+   * `status: "exists"` and adds nothing.
+   */
+  placeUserLevel(exchange: string, symbol: string, kind: "marker" | "alert", price: string): Promise<UserLevelPlaced> {
+    return this.req("POST", `/markets/${enc(exchange)}/${enc(symbol)}/levels`, { kind, price });
+  }
+  /**
+   * DELETE /markets/{exchange}/{symbol}/levels — the levels of one `kind` at a `price` (matched
+   * within half the coin's tick), or every one of the user's levels on the coin with `{ all: true }`
+   * (the O key). The API-owned alerts stay.
+   */
+  removeUserLevels(
+    exchange: string,
+    symbol: string,
+    which: { kind: "marker" | "alert"; price: string } | { all: true },
+  ): Promise<{ removed: number }> {
+    const qs = "all" in which ? "all=true" : `kind=${enc(which.kind)}&price=${enc(which.price)}`;
+    return this.req("DELETE", `/markets/${enc(exchange)}/${enc(symbol)}/levels?${qs}`);
   }
 
   // ── streaming ────────────────────────────────────────────────────────────

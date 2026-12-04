@@ -690,6 +690,32 @@ class ColibriClient:
         """DELETE /signal-levels/triggered — sweep every fired level -> {removed}."""
         return self._req("DELETE", "/signal-levels/triggered")
 
+    # ── the user's own L/K levels on a coin (the same the L / K keys place) ──
+    def user_levels(self, exchange: str, symbol: str) -> list[dict]:
+        """GET /markets/{exchange}/{symbol}/levels — the user's L markers and K alerts on the coin.
+        The API-owned alerts of signal_levels are a different set and are not listed."""
+        return self._req("GET", f"/markets/{self._seg(exchange)}/{self._seg(symbol)}/levels")["levels"]
+
+    def place_user_level(self, exchange: str, symbol: str, kind: str, price: str) -> dict:
+        """POST /markets/{exchange}/{symbol}/levels — place an L marker (kind="marker") or a K alert
+        (kind="alert"), exactly as the keys do -> {status, level}. Idempotent: a level of that kind
+        already within half a tick answers status "exists" (200) and adds nothing."""
+        return self._req("POST", f"/markets/{self._seg(exchange)}/{self._seg(symbol)}/levels", {"kind": kind, "price": price})
+
+    def remove_user_levels(
+        self,
+        exchange: str,
+        symbol: str,
+        kind: str | None = None,
+        price: str | None = None,
+        all: bool = False,
+    ) -> dict:
+        """DELETE /markets/{exchange}/{symbol}/levels — the levels of one kind at a price (matched within
+        half the coin's tick), or every one of the user's levels on the coin with all=True (the O key)
+        -> {removed}. Naming neither is refused by the terminal (400). The API-owned alerts stay."""
+        qs = self._qs(all="true") if all else self._qs(kind=kind, price=price)
+        return self._req("DELETE", f"/markets/{self._seg(exchange)}/{self._seg(symbol)}/levels" + qs)
+
     # ── streaming ────────────────────────────────────────────────────────────
     def stream(self) -> "ColibriSocket":
         from .socket import ColibriSocket
