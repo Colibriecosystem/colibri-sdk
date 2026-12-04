@@ -177,6 +177,25 @@ export interface SignalLevel {
   triggeredMs: number | null;
 }
 
+/**
+ * One of the user's own levels on a coin — an L marker or a K alert, the same the keys place.
+ */
+export interface UserLevel {
+  kind: "marker" | "alert";
+  /** A decimal string. */
+  price: string;
+  /** When it was placed, unix ms. */
+  placedMs: number;
+  /** A K the price has reached — shown greyed until it expires. */
+  crossed: boolean;
+}
+
+/** A placed level: `placed` (201) or `exists` (200 — it was already there, nothing added). */
+export interface UserLevelPlaced {
+  status: "placed" | "exists";
+  level: UserLevel;
+}
+
 export interface TradePush {
   price: string;
   qty: string;

@@ -90,6 +90,16 @@ public sealed record SignalLevel(
 public sealed record SignalLevelRemoved(int Removed);
 
 /// <summary>
+///     One of the user's own levels on a coin — an L marker (<c>Kind: "marker"</c>) or a K alert
+///     (<c>Kind: "alert"</c>), the same the keys place. <c>Crossed</c>: a K the price has reached, shown
+///     greyed until it expires.
+/// </summary>
+public sealed record UserLevel(string Kind, string Price, long PlacedMs, bool Crossed);
+
+/// <summary>A placed level: <c>Status</c> is <c>placed</c> (201) or <c>exists</c> (200, nothing added).</summary>
+public sealed record UserLevelPlaced(string Status, UserLevel Level);
+
+/// <summary>
 ///     The curated orderbook-settings slice (exchange tier of the terminal's settings cascade).
 ///     GET returns every field set (effective values); PATCH takes any subset — only non-null
 ///     fields change. Decimals are strings; enums are their names.
