@@ -12,7 +12,7 @@ info:
   description: |-
     The live-streaming half of the Colibri **Local API** — a single WebSocket at `GET /stream` multiplexing every channel over one socket.
 
-    **Connect**: upgrade `GET /stream` — **no token required**. Nothing on this socket moves money (trading is REST-only), so every channel it carries is open, account channels included. The Origin and Host gates still apply: a browser can only connect when "Allow web browser access" is on. The port comes from the discovery file (`%APPDATA%\Colibri\localapi.json`) or Settings → Program → Local API.
+    **Connect**: upgrade `GET /stream` — **no token required**: nothing on this socket moves money (trading is REST-only), and a local program reads every channel. **A page of another website needs the token for account data**: add `"token": "<token>"` to the subscribe frame of `positions`, `orders`, `balance` and `notifications`, or the answer is an `unauthorized` error frame. The terminal's own dashboard needs none. The Origin and Host gates still apply: a browser can only connect when "Allow web browser access" is on. The port comes from the discovery file (`%APPDATA%\Colibri\localapi.json`) or Settings → Program → Connected apps.
 
     **Envelope**: every frame is a JSON text message `{"type": "...", "data": {...}, "id": "..."}` — `id` is optional on requests and echoed back on the matching ack or error.
 
@@ -40,8 +40,9 @@ servers:
     description: >-
       Loopback only. 18845 is the preferred default port — the terminal walks to a
       free port when it is taken, so read the real port from the discovery file
-      (%APPDATA%\Colibri\localapi.json). No authentication — the socket is open; the
-      Origin and Host gates are what guard it.
+      (%APPDATA%\Colibri\localapi.json). The connection itself takes no credential; the
+      Origin and Host gates guard it, and a page of another website sends the token with a
+      subscribe to account data.
 
 channels:
   /stream:
@@ -150,7 +151,7 @@ components:
             properties:
               code:
                 type: string
-                description: Machine code (`bad_request`, `unknown_connection`, `unavailable`, …).
+                description: Machine code (`bad_request`, `unauthorized`, `unknown_connection`, `unavailable`, …).
               message: { type: string }
           id: { type: [string, "null"] }
       examples:
@@ -363,6 +364,12 @@ components:
         id:
           type: string
           description: Optional correlation id, echoed on the ack / error.
+        token:
+          type: string
+          description: >-
+            The access token. Only a page of another website needs it, and only on a `subscribe` to
+            `positions` / `orders` / `balance` / `notifications`: a page cannot set the
+            `Authorization` header on a WebSocket.
 
     StreamAck:
       type: object
@@ -399,7 +406,8 @@ components:
         exchange: { type: string }
         symbol: { type: string }
         tickSize: { type: string, description: Price tick size (decimal string). }
-        lastPrice: { type: string, description: Last traded price ("0" before the first trade). }
+        lastPrice: { type: string, description: Last traded price ("0" while no trade is known). }
+        lastPriceAgeMs: { type: integer, description: "How long ago that trade came in, in milliseconds; absent while none is known." }
         bestBid: { type: [string, "null"] }
         bestAsk: { type: [string, "null"] }
         bids:
